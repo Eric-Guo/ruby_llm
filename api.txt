@@ -1044,6 +1044,7 @@ RubyLLM::Message#citations (attr_reader)
 RubyLLM::Message#content (attr_reader)
 RubyLLM::Message#content_filtered?
 RubyLLM::Message#content_filters (attr_reader)
+RubyLLM::Message#conversation_id (attr_reader)
 RubyLLM::Message#cost(model: nil)
 RubyLLM::Message#finish_reason (attr_reader)
 RubyLLM::Message#halted?
