@@ -694,7 +694,7 @@ RSpec.describe RubyLLM::Provider do
 
   describe 'files protocol registration' do
     it 'exposes provider-managed files only where implemented' do
-      file_providers = %i[anthropic azure bedrock cohere deepseek elevenlabs gemini meta minimax mistral moonshot
+      file_providers = %i[anthropic azure bedrock cohere deepseek dify elevenlabs gemini meta minimax mistral moonshot
                           openai openrouter perplexity vertexai xai zai]
 
       described_class.providers.each do |slug, provider_class|
@@ -826,7 +826,7 @@ RSpec.describe RubyLLM::Provider do
     it 'splits providers into local and remote' do
       local, remote = described_class.providers.partition { |_slug, provider_class| provider_class.local? }
 
-      expect(local.to_h.keys).to contain_exactly(:ollama, :gpustack)
+      expect(local.to_h.keys).to contain_exactly(:ollama, :gpustack, :dify)
       expect(remote.map(&:last)).to all(be_remote)
     end
 
