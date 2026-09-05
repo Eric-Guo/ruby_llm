@@ -605,5 +605,4 @@ RSpec.describe RubyLLM::Attachment do
       expect(attachment.config).to be(own)
     end
   end
-
 end
