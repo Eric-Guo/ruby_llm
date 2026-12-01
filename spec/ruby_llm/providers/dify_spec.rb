@@ -16,7 +16,7 @@ RSpec.describe RubyLLM::Providers::Dify do
     )
   end
   let(:connection) { instance_double(RubyLLM::Transport::Connection) }
-  let(:model) { instance_double(RubyLLM::Model, id: 'dify-chat') }
+  let(:model) { RubyLLM::Model.default('dify-chat', 'dify') }
   let(:messages) { [RubyLLM::Message.new(role: :user, content: '你好')] }
   let(:response) do
     instance_double(
