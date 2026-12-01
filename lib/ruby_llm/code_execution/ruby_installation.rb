@@ -9,11 +9,12 @@ module RubyLLM
   class CodeExecution
     # The application's Ruby, as code execution mounts it: the installation
     # read-only, with every gem in its gem directory hidden except Ruby's
-    # default and bundled gems, and every other gem directory the
-    # application uses hidden entirely, as are Bundler's git checkouts and
-    # RubyGems' cache and documents. RubyGems lists the plugins
-    # directory on every +gem+ command, so only the application's plugins
-    # are hidden, not the directory: macOS refuses to list a hidden one.
+    # default and bundled gems, including installations with separate
+    # directories for system and installed gems. Other gem directories,
+    # Bundler's git checkouts, and RubyGems' cache and documents are hidden.
+    # RubyGems lists the plugins directory on every +gem+ command, so only
+    # the application's plugin files are hidden. macOS refuses to list a
+    # hidden directory.
     class RubyInstallation # :nodoc:
       HIDDEN_DIRECTORIES = %w[bundler cache doc].freeze
       BUILD_MARKER = 'gem.build_complete'
@@ -33,14 +34,17 @@ module RubyLLM
         @current ||= new
       end
 
-      def initialize(prefix: RbConfig::CONFIG['prefix'], gem_dir: Gem.default_dir, gem_path: Gem.path)
+      def initialize(prefix: RbConfig::CONFIG['prefix'], gem_dir: Gem.default_dir, gem_path: Gem.path,
+                     default_specifications_dir: Gem.default_specifications_dir)
         @prefix = prefix
-        @gem_dir = gem_dir
         @gem_path = gem_path
+        @default_specifications_dir = default_specifications_dir
+        @system_gem_dir = File.dirname(default_specifications_dir, 2)
+        @gem_dirs = [gem_dir, @system_gem_dir].uniq
       end
 
       def readable
-        @gem_dir.start_with?(File.join(@prefix, '')) ? [@prefix] : [@prefix, @gem_dir]
+        [@prefix, *@gem_dirs.reject { |dir| dir.start_with?(File.join(@prefix, '')) }]
       end
 
       # Returns Ruby, its shared library, and its extensions: the files
@@ -55,8 +59,8 @@ module RubyLLM
       def denied
         @denied ||= [
           *application_gems.flat_map { |stub| gem_paths(stub) },
-          *HIDDEN_DIRECTORIES.map { |name| File.join(@gem_dir, name) },
-          *(@gem_path - [@gem_dir])
+          *@gem_dirs.product(HIDDEN_DIRECTORIES).map { |dir, name| File.join(dir, name) },
+          *(@gem_path - @gem_dirs)
         ].select { |path| File.exist?(path) }.uniq.freeze
       end
 
@@ -97,13 +101,16 @@ module RubyLLM
       end
 
       def installed_stubs
-        Dir.glob(File.join(@gem_dir, 'specifications', '*.gemspec')).map do |path|
-          Gem::StubSpecification.gemspec_stub(path, @gem_dir, File.join(@gem_dir, 'gems'))
+        @gem_dirs.flat_map do |dir|
+          Dir.glob(File.join(dir, 'specifications', '*.gemspec')).map do |path|
+            Gem::StubSpecification.gemspec_stub(path, dir, File.join(dir, 'gems'))
+          end
         end
       end
 
       def bundled_gem_stubs
         installed_stubs.select { |stub| bundled_gems.include?(stub.name) && !default_gems.include?(stub.name) }
+                       .uniq(&:full_name)
       end
 
       def ruby_gems_key
@@ -114,10 +121,10 @@ module RubyLLM
         FileUtils.rm_rf(directory)
         FileUtils.mkdir_p(File.join(directory, 'specifications'))
         bundled_gem_stubs.each do |stub|
-          [File.join(@gem_dir, 'gems', stub.full_name), extensions_dir(stub)].each do |path|
+          [stub.full_gem_path, extensions_dir(stub)].each do |path|
             next unless File.exist?(path)
 
-            link = File.join(directory, path.delete_prefix(File.join(@gem_dir, '')))
+            link = File.join(directory, path.delete_prefix(File.join(stub.base_dir, '')))
             FileUtils.mkdir_p(File.dirname(link))
             File.symlink(path, link)
           end
@@ -127,19 +134,19 @@ module RubyLLM
       end
 
       def extensions_dir(stub)
-        File.join(@gem_dir, 'extensions', Gem::Platform.local.to_s, Gem.extension_api_version, stub.full_name)
+        File.join(stub.base_dir, 'extensions', Gem::Platform.local.to_s, Gem.extension_api_version, stub.full_name)
       end
 
       def gem_paths(stub)
         extensions = extensions_dir(stub)
         built = Dir.exist?(extensions) ? Dir.children(extensions) - [BUILD_MARKER] : []
-        [File.join(@gem_dir, 'gems', stub.full_name), *built.map { |name| File.join(extensions, name) },
-         File.join(@gem_dir, 'plugins', "#{stub.name}_plugin.rb")]
+        [stub.full_gem_path, *built.map { |name| File.join(extensions, name) },
+         File.join(stub.base_dir, 'plugins', "#{stub.name}_plugin.rb")]
       end
 
       def default_gems
-        @default_gems ||= Dir.glob(File.join(@gem_dir, 'specifications', 'default', '*.gemspec')).map do |path|
-          Gem::StubSpecification.default_gemspec_stub(path, @gem_dir, File.join(@gem_dir, 'gems')).name
+        @default_gems ||= Dir.glob(File.join(@default_specifications_dir, '*.gemspec')).map do |path|
+          Gem::StubSpecification.default_gemspec_stub(path, @system_gem_dir, File.join(@system_gem_dir, 'gems')).name
         end
       end
 

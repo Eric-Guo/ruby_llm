@@ -224,6 +224,13 @@ RSpec.describe RubyLLM::Generators::ChatUIGenerator, :generator, type: :generato
     run_rails('runner', '--skip-executor', script)
   end
 
+  def with_test_app_copy
+    Dir.mktmpdir do |destination|
+      FileUtils.cp_r("#{app_path}/.", destination)
+      within_test_app(destination) { yield destination }
+    end
+  end
+
   def give_chat_agent_tools_that_ask(agent_path)
     FileUtils.mkdir_p('app/tools')
     File.write('app/tools/send_mail_tool.rb', <<~RUBY)
@@ -1383,18 +1390,15 @@ RSpec.describe RubyLLM::Generators::ChatUIGenerator, :generator, type: :generato
         end
 
         it 'submits array answers with the Tailwind question card' do
-          Dir.mktmpdir do |destination|
-            FileUtils.cp_r("#{app_path}/.", destination)
-            within_test_app(destination) do
-              output, status = run_rails_generate('ruby_llm:chat_ui', '--ui=tailwind', '--force', chdir: destination)
-              expect(status.success?).to be(true), output
+          with_test_app_copy do |destination|
+            output, status = run_rails_generate('ruby_llm:chat_ui', '--ui=tailwind', '--force', chdir: destination)
+            expect(status.success?).to be(true), output
 
-              flow = config[:approval_flow]
-              give_chat_agent_tools_that_ask(flow[:agent_path])
-              scripts = array_answer_script(**flow) + choice_titles_script(**flow)
-              output, status = run_rails_runner_outside_executor(scripts)
-              expect(status.success?).to be(true), output
-            end
+            flow = config[:approval_flow]
+            give_chat_agent_tools_that_ask(flow[:agent_path])
+            scripts = array_answer_script(**flow) + choice_titles_script(**flow)
+            output, status = run_rails_runner_outside_executor(scripts)
+            expect(status.success?).to be(true), output
           end
         end
 
@@ -1834,7 +1838,7 @@ RSpec.describe RubyLLM::Generators::ChatUIGenerator, :generator, type: :generato
       end
 
       it 'refreshes for message changes and appends streamed chunks' do
-        within_test_app(app_path) do
+        with_test_app_copy do
           give_chat_agent_tools_that_ask(config[:approval_flow][:agent_path])
           success, output = run_rails_runner(broadcast_order_script(**config[:approval_flow]))
           expect(success).to be(true), output
@@ -1877,7 +1881,7 @@ RSpec.describe RubyLLM::Generators::ChatUIGenerator, :generator, type: :generato
       end
 
       it 'renders questions, approvals, and attachments, and records answers' do
-        within_test_app(app_path) do
+        with_test_app_copy do
           give_chat_agent_tools_that_ask(config[:approval_flow][:agent_path])
           flow = config[:approval_flow]
           scripts = [question_flow_script(**flow), array_answer_script(**flow), choice_titles_script(**flow)]

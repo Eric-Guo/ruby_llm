@@ -4,7 +4,7 @@ How RubyLLM is built. For coding agents first, humans welcome. Read [CONTRIBUTIN
 
 ## What this is
 
-RubyLLM is a Ruby AI framework: chat, tools, agents, structured output, embeddings, reranking, images, video, audio, OCR, moderation, and Rails integration behind one API, with twenty-three providers in the box. Plain Ruby (>= 3.2), a handful of small dependencies, no heavyweight abstractions.
+RubyLLM is a Ruby AI framework: chat, tools, agents, structured output, embeddings, reranking, images, video, audio, OCR, moderation, and Rails integration behind one API, with twenty-four providers in the box. Plain Ruby (>= 3.2), a handful of small dependencies, no heavyweight abstractions.
 
 ## Framework structure
 
@@ -141,7 +141,7 @@ When you find provider vocabulary in the wrong layer, move it and add the rule t
 
 ### macOS parallel test runner
 
-If `rspec-queue` crashes with `objc_initializeAfterForkError` while `ruby-vips` loads the native libvips image library, preload `vips` before the runner forks. The pre-commit hook does this automatically. For direct runs, use:
+If your bundle includes `ruby-vips` and `rspec-queue` crashes with `objc_initializeAfterForkError` while loading the native libvips image library, preload `vips` before the runner forks:
 
 ```bash
 SPEC_OPTS='--require vips --tag ~live' bundle exec bin/rspec-queue --tag ~generator

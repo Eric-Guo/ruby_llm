@@ -4,7 +4,7 @@ tagline: The Ruby AI framework
 # The released gem version and the number of providers registered in
 # lib/ruby_llm.rb. spec/docs/site_facts_spec.rb keeps both in step with the code.
 gem_version: 2.2.3
-provider_count: 23
+provider_count: 24
 url: https://rubyllm.com
 baseurl: /
 lang: en-US
