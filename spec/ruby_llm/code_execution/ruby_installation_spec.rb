@@ -7,9 +7,15 @@ RSpec.describe RubyLLM::CodeExecution::RubyInstallation do
   let(:prefix) { File.join(root, 'ruby') }
   let(:gem_dir) { File.join(prefix, 'lib', 'ruby', 'gems', '4.0.0') }
   let(:bundle) { File.join(root, 'bundle') }
-  let(:installation) { described_class.new(prefix:, gem_dir:, gem_path: [bundle, gem_dir]) }
+  let(:installation) do
+    described_class.new(prefix:, gem_dir:, gem_path: [bundle, gem_dir], default_specifications_dir:)
+  end
 
   after { FileUtils.rm_rf(root) }
+
+  def default_specifications_dir
+    File.join(gem_dir, 'specifications', 'default')
+  end
 
   def bundled_gems_constant?
     require 'bundled_gems'
@@ -22,8 +28,8 @@ RSpec.describe RubyLLM::CodeExecution::RubyInstallation do
     File.join(gem_dir, 'extensions', Gem::Platform.local.to_s, Gem.extension_api_version)
   end
 
-  def install(name, version, default: false)
-    specifications = File.join(gem_dir, 'specifications', *('default' if default))
+  def install(name, version, default: false, directory: gem_dir)
+    specifications = File.join(directory, 'specifications', *('default' if default))
     FileUtils.mkdir_p(specifications)
     File.write(File.join(specifications, "#{name}-#{version}.gemspec"), <<~RUBY)
       # stub: #{name} #{version} ruby lib
@@ -32,7 +38,7 @@ RSpec.describe RubyLLM::CodeExecution::RubyInstallation do
         s.version = "#{version}"
       end
     RUBY
-    FileUtils.mkdir_p(File.join(gem_dir, 'gems', "#{name}-#{version}"))
+    FileUtils.mkdir_p(File.join(directory, 'gems', "#{name}-#{version}"))
   end
 
   before do
@@ -88,6 +94,26 @@ RSpec.describe RubyLLM::CodeExecution::RubyInstallation do
     FileUtils.mkdir_p(File.join(gem_dir, 'bundler', 'gems', 'private-abc123'))
 
     expect(installation.denied).to include(File.join(gem_dir, 'bundler'))
+  end
+
+  it 'preserves shipped gems and hides application gems in a split installation' do
+    separate_gem_dir = File.join(prefix, 'system-gems')
+    default_specs = File.join(separate_gem_dir, 'specifications', 'default')
+    install('json', '2.10.0', default: true, directory: separate_gem_dir)
+    install('csv', '3.3.5', directory: separate_gem_dir)
+    install('prime', '0.1.4', directory: separate_gem_dir)
+    install('private', '1.0', directory: separate_gem_dir)
+    split_installation = described_class.new(prefix:, gem_dir:, gem_path: [bundle, gem_dir, separate_gem_dir],
+                                             default_specifications_dir: default_specs)
+    allow(split_installation).to receive(:bundled_gems).and_return(%w[csv prime])
+
+    prime = File.join(separate_gem_dir, 'gems', 'prime-0.1.4')
+    expect(split_installation.ruby_gem?('json')).to be(true)
+    expect(split_installation.denied).to include(bundle, File.join(separate_gem_dir, 'gems', 'private-1.0'))
+    expect(split_installation.denied).not_to include(separate_gem_dir, prime)
+    view = split_installation.ruby_gems(File.join(root, 'cache-dir'))
+    expect(File.readlink(File.join(view, 'gems', 'csv-3.3.5'))).to eq(File.join(gem_dir, 'gems', 'csv-3.3.5'))
+    expect(File.readlink(File.join(view, 'gems', 'prime-0.1.4'))).to eq(prime)
   end
 
   it "builds a gem directory with only Ruby's bundled gems, once" do
