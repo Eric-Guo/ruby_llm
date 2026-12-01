@@ -1,0 +1,114 @@
+# The deploy remote uses untagged Linux Docker runners.
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
+
+stages: [test]
+
+default:
+  interruptible: true
+
+.ruby:
+  stage: test
+  image: ruby:${RUBY_IMAGE_TAG}
+  timeout: 30m
+  variables:
+    RUBY_IMAGE_TAG: "4.0.10"
+    DEBIAN_APT_MIRROR: "https://mirror.sjtu.edu.cn"
+    BUNDLE_PATH: "$CI_PROJECT_DIR/vendor/bundle"
+    BUNDLE_DISABLE_SHARED_GEMS: "true"
+    BUNDLE_RETRY: "2"
+    DEBIAN_FRONTEND: noninteractive
+  cache:
+    key:
+      prefix: "ruby-${RUBY_IMAGE_TAG}-${CI_JOB_NAME_SLUG}"
+      files:
+        - Gemfile
+        - ruby_llm.gemspec
+    paths:
+      - vendor/bundle/
+  before_script:
+    # Keep the archive and security paths when switching to the SJTU mirror.
+    - |
+      ci_sudo=""
+      if [ "$(id -u)" -ne 0 ]; then
+        ci_sudo=sudo
+      fi
+      for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+        if [ -f "$source" ]; then
+          $ci_sudo sed -Ei "s#https?://(deb|security)\.debian\.org/#${DEBIAN_APT_MIRROR%/}/#g" "$source"
+        fi
+      done
+    - $ci_sudo apt-get update --error-on=any -o Acquire::Retries=3
+    - $ci_sudo apt-get install --no-install-recommends -y cmake pkg-config libsqlite3-dev util-linux ${CI_APT_PACKAGES:-}
+    # The suite checks file permissions that root can bypass.
+    - |
+      if [ "$(id -u)" -eq 0 ]; then
+        useradd --create-home ruby-ci
+        chown -R ruby-ci "$CI_PROJECT_DIR"
+        ci_run() { runuser --user ruby-ci -- "$@"; }
+      else
+        ci_run() { "$@"; }
+      fi
+    - unset BUNDLE_APP_CONFIG
+    # Gemfile.lock is local to each Ruby and Rails combination.
+    - ci_run bundle install --jobs 4
+
+lint:
+  extends: .ruby
+  script:
+    - ci_run bundle exec rubocop
+    - ci_run bundle exec archspec check
+    - ci_run bundle exec rake api:check
+    - ci_run bundle exec rdoc --coverage-report lib
+
+test:
+  extends: .ruby
+  variables:
+    CI_APT_PACKAGES: chromium nodejs
+    BROWSER_PATH: /usr/bin/chromium
+    FERRUM_CHROME_DOCKERIZE: "true"
+    RUBYLLM_SANDBOX_BACKEND: landlock
+  script:
+    - ci_run bundle exec appraisal rails-8.1 bundle install --jobs 4
+    - ci_run bundle exec appraisal rails-8.1 ruby -e 'require "ruby_llm"; Zeitwerk::Loader.eager_load_all'
+    - ci_run bundle exec appraisal rails-8.1 rake test
+  coverage: '/Line Coverage: ([0-9]+(?:\.[0-9]+)?)%/'
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - coverage/coverage.json
+      - coverage/coverage.xml
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/coverage.xml
+
+test_legacy:
+  extends: .ruby
+  variables:
+    RUBY_IMAGE_TAG: "3.2-bookworm"
+    FARADAY_VERSION: "1.10.3"
+    RUBYLLM_SANDBOX_BACKEND: landlock
+    SPEC_OPTS: --tag ~generator
+    SKIP_COVERAGE: "true"
+  script:
+    - ci_run bundle exec appraisal rails-7.1 bundle install --jobs 4
+    - ci_run bundle exec appraisal rails-7.1 ruby -e 'require "ruby_llm"; Zeitwerk::Loader.eager_load_all'
+    - ci_run bundle exec appraisal rails-7.1 rake test
+
+gitleaks:
+  stage: test
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.28.0
+    entrypoint: [""]
+  timeout: 5m
+  script:
+    - gitleaks dir . --no-banner --redact --config .gitleaks.toml --gitleaks-ignore-path .gitleaksignore
