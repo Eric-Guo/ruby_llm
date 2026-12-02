@@ -94,12 +94,13 @@ test:
 test_legacy:
   extends: .ruby
   variables:
-    RUBY_IMAGE_TAG: "3.2-bookworm"
+    RUBY_IMAGE_TAG: "3.3.12-bookworm"
     FARADAY_VERSION: "1.10.3"
     RUBYLLM_SANDBOX_BACKEND: landlock
     SPEC_OPTS: --tag ~generator
     SKIP_COVERAGE: "true"
   script:
+    - ci_run bundle exec appraisal generate
     - ci_run bundle exec appraisal rails-7.1 bundle install --jobs 4
     - ci_run bundle exec appraisal rails-7.1 ruby -e 'require "ruby_llm"; Zeitwerk::Loader.eager_load_all'
     - ci_run bundle exec appraisal rails-7.1 rake test

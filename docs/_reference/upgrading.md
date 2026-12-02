@@ -48,6 +48,8 @@ To move across several releases, upgrade to each one in turn. Deploy it, run its
 
 ## Update the Gem
 
+Use Ruby 3.3.12 or later before you update the gem.
+
 Require 2.2 in your `Gemfile`, so the update stops at this release:
 
 ```ruby
