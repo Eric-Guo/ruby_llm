@@ -482,7 +482,7 @@ Provider gems and custom providers that override protocol methods rename them: m
 
 ## Try 2.2
 
-RubyLLM 2.2 requires Ruby 3.2 or later. Install it:
+Install RubyLLM on Ruby 3.3.12 or later.
 
 ```sh
 bundle add ruby_llm --version "~> 2.2.0"
