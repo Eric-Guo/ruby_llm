@@ -366,7 +366,7 @@ An agent class stores its chats the same way with `chat_class Chat`, `ask_later`
 * **Ready-made tools.** Calculator, Database, FileSystem, RubyCodeInterpreter, NewsRetriever, Tavily, Weather, and Wikipedia ship with the gem. In RubyLLM you write tools like these as classes, or use provider tools such as web search.
 * **Prompt templates as data.** Templates and few-shot templates save to and load from JSON or YAML, and `langchainrb_rails` can store them in a `Prompt` model. RubyLLM's prompts are ERB files in your repository.
 * **Repairing malformed JSON.** `OutputFixingParser` asks the model to fix a reply that does not parse, which helps with models that lack structured output support.
-* **Older Rubies.** Langchain.rb [requires Ruby 3.1 or later](https://github.com/patterns-ai-core/langchainrb/blob/0.19.5/langchain.gemspec#L15); RubyLLM requires 3.2 or later.
+* **Older Rubies.** Langchain.rb requires Ruby 3.1 or later. RubyLLM requires Ruby 3.3.12 or later. [Langchain.rb gemspec](https://github.com/patterns-ai-core/langchainrb/blob/0.19.5/langchain.gemspec#L15)
 
 ## When to Choose RubyLLM
 
