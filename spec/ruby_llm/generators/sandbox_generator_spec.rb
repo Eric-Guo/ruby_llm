@@ -35,8 +35,13 @@ RSpec.describe RubyLLM::Generators::SandboxGenerator, :generator, type: :generat
     GeneratorTestHelpers.cleanup_test_app(path)
     GeneratorTestHelpers.create_test_app('test_sandbox_generator', template: 'default_models_template.rb',
                                                                    template_path: template_path)
-    File.write(File.join(path, 'config/initializers/sandbox_backend.rb'),
-               "RubyLLM.config.sandbox_backend = #{SandboxBackend.name.inspect}\n")
+    File.write(File.join(path, 'config/initializers/sandbox_availability.rb'), <<~RUBY)
+      RubyLLM.config.sandbox_backend = #{SandboxBackend.name.inspect}
+
+      class RubyLLM::Sandbox::MXC
+        def supported? = true
+      end
+    RUBY
   end
 
   after(:all) do # rubocop:disable RSpec/BeforeAfterAll

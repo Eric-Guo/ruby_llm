@@ -121,7 +121,7 @@ module RubyLLM
         end
 
         def initialize_git_repository(destination)
-          command = git_init_command
+          command = git_init_command(destination)
           report_action('run', command.join(' '))
           stdout, stderr, status = Open3.capture3(*command, chdir: destination)
           @out.print(stdout)
@@ -146,8 +146,9 @@ module RubyLLM
           false
         end
 
-        def git_init_command
-          _output, status = Open3.capture2e('git', 'config', '--get', 'init.defaultBranch')
+        def git_init_command(destination)
+          _output, status = Open3.capture2e('git', '--git-dir=.git', 'config', '--get', 'init.defaultBranch',
+                                            chdir: destination)
           status.success? ? %w[git init] : %w[git init -b main]
         rescue Errno::ENOENT
           %w[git init]

@@ -95,10 +95,14 @@ RSpec.describe RubyLLM::Generators::Provider::CLI do
   end
 
   describe 'repository executable' do
-    it 'generates from outside the RubyLLM checkout' do
+    it 'generates from another repository without inheriting its default branch' do
       executable = File.expand_path('../../../../exe/ruby_llm', __dir__)
       destination = File.join(dir, 'ruby_llm-providers-acme')
+      git_env = { 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_SYSTEM' => File::NULL }
+      system(git_env, 'git', 'init', '-q', '-b', 'main', chdir: dir, exception: true)
+      system(git_env, 'git', 'config', 'init.defaultBranch', 'caller-branch', chdir: dir, exception: true)
       stdout, stderr, status = Open3.capture3(
+        git_env,
         RbConfig.ruby,
         executable,
         'provider-gem',
@@ -116,6 +120,8 @@ RSpec.describe RubyLLM::Generators::Provider::CLI do
       expect(stdout).to include('run  git init')
       expect(File.exist?(File.join(destination, 'ruby_llm-providers-acme.gemspec'))).to be(true)
       expect(Dir.exist?(File.join(destination, '.git'))).to be(true)
+      branch, = Open3.capture2('git', 'symbolic-ref', '--short', 'HEAD', chdir: destination)
+      expect(branch.strip).to eq('main')
     end
   end
 
