@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'ipaddr'
+require 'resolv'
 
 RSpec.describe RubyLLM::Sandbox::MXC do
   include_context 'with configured RubyLLM'
@@ -23,6 +25,11 @@ RSpec.describe RubyLLM::Sandbox::MXC do
 
   def report(result)
     JSON.parse(Array(result).first)
+  end
+
+  def private_dns?(host)
+    addresses = Resolv.getaddresses(host)
+    addresses.any? && addresses.all? { |address| IPAddr.new(address).private? }
   end
 
   it 'runs here, on the configured backend' do
@@ -208,6 +215,7 @@ RSpec.describe RubyLLM::Sandbox::MXC do
 
   it 'installs declared gems once, with only RubyGems reachable' do
     skip 'host allow-lists are not available on this machine' unless SandboxBackend.network_policy?
+    skip 'RubyGems resolves only to private addresses on this machine' if private_dns?('index.rubygems.org')
 
     output = report(run_code("require 'rainbow'; puts Gem.loaded_specs.fetch('rainbow').version", gems: %w[rainbow]))
 
