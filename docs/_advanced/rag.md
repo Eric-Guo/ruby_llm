@@ -36,7 +36,7 @@ bin/rails db:migrate
 ```
 
 ```ruby
-class CreateDocuments < ActiveRecord::Migration[7.1]
+class CreateDocuments < ActiveRecord::Migration[8.0]
   def change
     create_table :documents do |t|
       t.text :content

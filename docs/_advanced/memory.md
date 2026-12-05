@@ -32,7 +32,7 @@ Long-term memory, the kind that survives across conversations, is your applicati
 # Gemfile
 gem "neighbor"
 
-class CreateMemories < ActiveRecord::Migration[7.1]
+class CreateMemories < ActiveRecord::Migration[8.0]
   def change
     create_table :memories do |t|
       t.references :user, null: false

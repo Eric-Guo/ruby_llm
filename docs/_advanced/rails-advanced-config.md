@@ -182,10 +182,6 @@ See [Prompt Caching]({% link _core_features/prompt-caching.md %}) for provider b
 Message content is always text: what you persist is the conversation, not a provider's wire format. When a request needs provider-specific blocks RubyLLM has not wrapped, use a [`before_request` hook]({% link _core_features/chat-request-control.md %}#request-hooks); it adjusts the rendered payload per request and stores nothing.
 
 ## Fiber-Safe ActiveRecord Connections for Async/Fiber Workloads
-{: .d-inline-block }
-
-Rails 7.2.1+ / 8.x
-{: .label .label-green }
 
 If your app uses [Solid Queue fiber workers]({% link _advanced/async.md %}#background-jobs-with-solid-queue) or runs database work inside Async tasks, enable fiber isolation:
 
@@ -195,9 +191,6 @@ config.active_support.isolation_level = :fiber
 ```
 
 Rails defaults to thread-scoped execution state. `:fiber` keeps that state, including Active Record connections, separate for each fiber. This setting applies to the whole application; Solid Queue requires it before starting fiber workers.
-
-If you use this setting, prefer Rails versions with fiber isolation fixes (Rails 7.2.1+ / 8.x).
-{: .note }
 
 ## Instrumentation
 
