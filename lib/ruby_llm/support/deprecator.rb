@@ -25,15 +25,11 @@ module RubyLLM
 
       def deprecated_model(model, config: RubyLLM.config)
         return unless model&.deprecated?
+        return if config.model_deprecation_behavior == :silence
 
-        case config.model_deprecation_behavior
-        when :silence
-          nil
-        when :raise
-          raise DeprecationError, model_message(model)
-        else
-          (config.logger || RubyLLM.logger).warn(model_message(model)) if first_warning?(model)
-        end
+        raise DeprecationError, model_message(model) if config.model_deprecation_behavior == :raise
+
+        (config.logger || RubyLLM.logger).warn(model_message(model)) if first_warning?(model)
       end
 
       private
