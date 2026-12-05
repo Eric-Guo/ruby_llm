@@ -41,6 +41,7 @@ RSpec.describe RubyLLM::Protocols::Dify::Streaming do
       )
 
       expect(chunk.role).to eq(:assistant)
+      expect(chunk.model).to be_nil
       expect(chunk.content).to eq('Hello')
       expect(chunk.conversation_id).to eq('conversation-123')
       expect(chunk.thinking.text).to eq('Let me think')
@@ -76,6 +77,12 @@ RSpec.describe RubyLLM::Protocols::Dify::Streaming do
       expect(chunk.tokens.input).to eq(3)
       expect(chunk.tokens.output).to eq(2)
       expect(chunk.tokens.thinking).to eq(4)
+    end
+
+    it 'reads reasoning from an alternate choice delta field' do
+      chunk = described_class.build_chunk('choices' => [{ 'delta' => { 'reasoning' => 'First' } }])
+
+      expect(chunk.thinking.text).to eq('First')
     end
   end
 end

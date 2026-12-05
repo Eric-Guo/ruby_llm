@@ -583,6 +583,14 @@ RSpec.describe RubyLLM::ActiveRecord::ChatMethods do
       expect(chat.messages.where(role: 'system').pluck(:content)).to eq(['Be concise', 'Cite sources'])
     end
 
+    it 'keeps an appended instruction in transcript order through a reload' do
+      chat = Chat.create!(model: model_id)
+      chat.with_instructions('Be concise', append: true)
+      chat.add_message(role: :user, content: 'Hello')
+
+      expect(chat.reload.to_llm.messages.map(&:content)).to eq(['Be concise', 'Hello'])
+    end
+
     it 'does not duplicate an appended instruction on a chat not yet built' do
       chat = Chat.create!(model: model_id)
       chat.with_instructions('Be concise')
@@ -720,12 +728,22 @@ RSpec.describe RubyLLM::ActiveRecord::ChatMethods do
       expect(chat.reload.to_llm.messages.map(&:content)).to eq(['Today is Monday'])
     end
 
-    it 'drops them when given nil' do
+    it 'restores the persisted instructions when given nil' do
       chat = Chat.create!(model: model_id)
+      chat.with_instructions('Persisted policy')
       chat.with_instructions('Answer in French', persist: false)
 
       expect(chat.with_instructions(nil, persist: false)).to eq(chat)
-      expect(chat.to_llm.messages).to be_empty
+      expect(chat.reload.to_llm.messages.map(&:content)).to eq(['Persisted policy'])
+    end
+
+    it 'replays appended instructions with their own cache boundaries' do
+      chat = Chat.create!(model: model_id)
+      chat.with_instructions('Runtime policy', persist: false)
+      chat.with_instructions('Cache through here', append: true, cache_until_here: true)
+      chat.with_instructions('Current context', append: true)
+
+      expect(chat.reload.to_llm.messages.map(&:cache_until_here?)).to eq([false, true, false])
     end
   end
 
@@ -2040,6 +2058,17 @@ RSpec.describe RubyLLM::ActiveRecord::ChatMethods do
       expect(llm_chat.messages.map { |message| message.tokens.output }).to eq([nil, 5] * 4)
       expect(llm_chat.messages.last.tool_calls.keys).to eq([call_ids.last])
       expect(llm_chat.usage_entries.map { |entry| entry.message.content }).to eq(Array.new(4) { "answer #{_1}" })
+    end
+
+    it 'rebuilds the transcript only once on reload with no runtime instructions' do
+      chat = Chat.create!(model: model_id)
+      chat.add_message(role: :user, content: 'Hello')
+      llm_chat = chat.to_llm
+      allow(llm_chat).to receive(:messages=).and_call_original
+
+      chat.reload
+
+      expect(llm_chat).to have_received(:messages=).once
     end
 
     it 'checks for attachments once for a transcript that has none' do
