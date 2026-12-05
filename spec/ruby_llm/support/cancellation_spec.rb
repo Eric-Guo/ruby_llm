@@ -159,6 +159,7 @@ RSpec.describe RubyLLM::Support::Cancellation do
         if Gem.loaded_specs.fetch('async').version < described_class::DEFERRABLE_ASYNC
           skip 'async defers a stop reliably from 2.15.3'
         end
+        allow(Gem.loaded_specs.fetch('async')).to receive(:version).and_return(Gem::Version.new('2.15.3'))
 
         task = reactor.async do
           described_class.uninterrupted do

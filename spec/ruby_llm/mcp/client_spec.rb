@@ -270,6 +270,17 @@ RSpec.describe RubyLLM::MCP::Client do
       expect(server.sent).not_to include('resources/unsubscribe')
     end
 
+    it 'does not send cleanup for an expired stream to a different session' do
+      old_session = Object.new
+      server = session_server { raise RubyLLM::MCP::SessionExpired.new('ended', session: old_session) }
+      server.define_singleton_method(:session) { 'new-session' }
+      mcp_client = described_class.new(server)
+
+      expect { mcp_client.listen({ resourceSubscriptions: ['file:///a'] }) { nil } }
+        .to raise_error(RubyLLM::MCP::SessionExpired)
+      expect(server.sent).not_to include('resources/unsubscribe')
+    end
+
     it 'unsubscribes from the resources a session no longer listens to' do
       server = session_server { |_notify| nil }
       mcp_client = described_class.new(server)
@@ -429,12 +440,14 @@ RSpec.describe RubyLLM::MCP::Client do
       change = updated
       server.define_singleton_method(:listen) { |*, **, &notify| notify.call(change) }
 
-      described_class.new(server).listen({ resourceSubscriptions: ['file:///a', 'file:///b'] }) do |notification|
+      mcp_client = described_class.new(server)
+      mcp_client.listen({ resourceSubscriptions: ['file:///a', 'file:///b'] }) do |notification|
         break if notification == updated
       end
+      mcp_client.listen({}) { nil }
 
       expect(server.calls.filter_map { |method, params| params if method == 'resources/unsubscribe' })
-        .to eq([{ uri: 'file:///a' }, { uri: 'file:///b' }])
+        .to eq([{ uri: 'file:///a' }, { uri: 'file:///b' }, { uri: 'file:///a' }])
     end
 
     it 'sends a request again when the server rejects a version it lists' do
@@ -741,6 +754,13 @@ RSpec.describe RubyLLM::MCP::Client do
 
       expect { described_class.new(transport).listen({ toolsListChanged: true }) { nil } }
         .to raise_error(RubyLLM::ConnectionError)
+      expect(transport.cancelled).to be_empty
+    end
+
+    it 'keeps the result of a completed subscription without cancelling it' do
+      transport = subscribing { { 'result' => {} } }
+
+      expect(described_class.new(transport).listen({ toolsListChanged: true }) { nil }).to eq({})
       expect(transport.cancelled).to be_empty
     end
 
