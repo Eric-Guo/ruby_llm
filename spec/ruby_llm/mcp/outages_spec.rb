@@ -233,6 +233,13 @@ RSpec.describe RubyLLM::MCP::Outages do
       expect(described_class.down?(missing)).to be(true)
       expect(described_class.down?(server_with(PATH: -> { '/no/such/path' }))).to be(false)
     end
+
+    it 'shares the backoff for commands that both inherit an absent PATH' do
+      stub_const('ENV', ENV.to_h.except('PATH'))
+      described_class.tools(server_with)
+
+      expect(described_class.down?(server_with)).to be(true)
+    end
   end
 
   describe 'the event' do
@@ -375,17 +382,32 @@ RSpec.describe RubyLLM::MCP::Outages do
         url url
         bearer_token { (resolved += 1).to_s }
       end
+      allow(described_class).to receive(:monotonic_now).and_return(10)
       described_class.tools(tenants.new)
-      later = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 3601
-      allow(described_class).to receive(:monotonic_now).and_return(later)
+      allow(described_class).to receive(:monotonic_now).and_return(3610)
 
       expect { described_class.down?(tenants.new) }.not_to(change { resolved })
+    end
+
+    it 'allows a retry when the backoff expires while credentials are being resolved' do
+      now = 10
+      deadline = nil
+      allow(described_class).to receive(:monotonic_now) { now }
+      limited = RubyLLM.mcp(url:, bearer_token: lambda {
+        now = deadline if deadline
+        'one'
+      })
+      described_class.tools(limited)
+      deadline = now + 3600
+
+      expect(described_class.down?(limited)).to be(false)
     end
 
     it 'goes on without the tools when the credentials of a rate limit cannot be resolved' do
       allow(described_class).to receive(:limited_key).and_raise('no token')
 
       expect(described_class.tools(RubyLLM.mcp(url:))).to be_empty
+      expect(RubyLLM.logger).not_to have_received(:warn)
     end
 
     it 'warns once while a rate limit lasts on tool calls' do

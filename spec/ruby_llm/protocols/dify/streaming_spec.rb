@@ -6,7 +6,7 @@ RSpec.describe RubyLLM::Protocols::Dify::Streaming do
   describe 'stream completion' do
     include_context 'with configured RubyLLM'
 
-    let(:message) { { event: 'message', answer: 'Hello' } }
+    let(:message) { { event: 'message', answer: 'Hello', conversation_id: 'conversation-123' } }
 
     def stream(*events)
       body = events.map { |event| "data: #{event.to_json}\n\n" }.join
@@ -18,8 +18,9 @@ RSpec.describe RubyLLM::Protocols::Dify::Streaming do
       protocol.complete(messages, tools: {}, temperature: nil) { |_chunk| nil }
     end
 
-    it 'returns the answer when Dify sends message_end' do
-      expect(stream(message, { event: 'message_end' }).content).to eq('Hello')
+    it 'returns the answer and its conversation ID when Dify sends message_end' do
+      expect(stream(message, { event: 'message_end' })).to have_attributes(content: 'Hello',
+                                                                           conversation_id: 'conversation-123')
     end
 
     it 'raises when the connection closes before message_end' do
