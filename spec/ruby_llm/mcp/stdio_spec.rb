@@ -187,10 +187,11 @@ RSpec.describe RubyLLM::MCP::Stdio do
       stdio = described_class.new([RbConfig.ruby, '-e', server], timeout: 10)
       stdio.send(:start)
       stdout = stdio.instance_variable_get(:@stdout)
-      allow(IO).to receive(:select).and_return([[stdout], [], []])
+      allow(IO).to receive(:select).and_call_original
+      allow(IO).to receive(:select).with([stdout], anything, nil, anything).and_return([[stdout], [], []])
 
       expect(stdio.request(message)['id']).to eq(1)
-      expect(IO).to have_received(:select).at_least(:once)
+      expect(IO).to have_received(:select).with([stdout], anything, nil, anything).at_least(:once)
     ensure
       stdio.close
     end

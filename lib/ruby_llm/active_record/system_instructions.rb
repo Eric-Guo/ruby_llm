@@ -37,7 +37,7 @@ module RubyLLM
           return
         end
 
-        entry = [instructions, append, cache_until_here]
+        entry = [nil, instructions, append, cache_until_here]
         if append
           unpersisted_instructions << entry
         else
@@ -49,18 +49,18 @@ module RubyLLM
       # their rows in the order they were given.
       def layer_persisted_instruction(record, append:)
         return if unpersisted_instructions.empty?
-        return unpersisted_instructions << [nil, true, nil, record.id] if append && record
+        return unpersisted_instructions << [record.id] if append && record
 
-        unpersisted_instructions.select! { |_, appended, _, record_id| appended && !record_id }
+        unpersisted_instructions.select! { |_, _, appended| appended }
       end
 
       def reapply_runtime_instructions(chat, records)
         return if unpersisted_instructions.empty?
 
         persisted = records.zip(chat.messages).to_h { |record, message| [record.id, message] }
-        layered = unpersisted_instructions.filter_map { |_, _, _, record_id| persisted[record_id] if record_id }
+        layered = unpersisted_instructions.filter_map { |record_id, *| persisted[record_id] if record_id }
         chat.messages = chat.messages - layered
-        unpersisted_instructions.each do |instructions, append, cache_until_here, record_id|
+        unpersisted_instructions.each do |record_id, instructions, append, cache_until_here|
           next chat.with_instructions(instructions, append:, cache_until_here:) unless record_id
 
           reapply_persisted_instruction(chat, persisted[record_id])
