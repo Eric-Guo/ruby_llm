@@ -34,7 +34,7 @@ group :development do # rubocop:disable Metrics/BlockLength
   gem 'overcommit', '>= 0.66'
   gem 'propshaft', require: false
   gem 'pry', '>= 0.14'
-  gem 'rails'
+  gem 'rails', '>= 8.0'
   gem 'rake', '>= 13.0'
   gem 'rdoc', '< 9', platform: 'jruby'
   gem 'reline'
@@ -50,7 +50,7 @@ group :development do # rubocop:disable Metrics/BlockLength
   gem 'undercover', '~> 0.9', require: false, platform: :mri
 
   # database drivers for MRI and JRuby
-  gem 'activerecord-jdbcsqlite3-adapter', platform: 'jruby'
+  gem 'activerecord-jdbcsqlite3-adapter', '>= 80.0.pre1', platform: 'jruby'
   gem 'jdbc-sqlite3', platform: 'jruby'
   gem 'sqlite3', platforms: %i[mri windows]
 

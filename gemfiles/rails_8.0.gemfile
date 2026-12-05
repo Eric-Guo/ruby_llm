@@ -42,7 +42,7 @@ group :development do
   gem "test-queue"
   gem "tzinfo-data", platforms: :windows
   gem "undercover", "~> 0.9", require: false, platform: :mri
-  gem "activerecord-jdbcsqlite3-adapter", platform: "jruby"
+  gem "activerecord-jdbcsqlite3-adapter", ">= 80.0.pre1", platform: "jruby"
   gem "jdbc-sqlite3", platform: "jruby"
   gem "sqlite3", platforms: [:mri, :windows]
   gem "vcr"
