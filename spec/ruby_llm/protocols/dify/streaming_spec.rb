@@ -3,6 +3,30 @@
 require 'spec_helper'
 
 RSpec.describe RubyLLM::Protocols::Dify::Streaming do
+  describe 'stream completion' do
+    include_context 'with configured RubyLLM'
+
+    let(:message) { { event: 'message', answer: 'Hello' } }
+
+    def stream(*events)
+      body = events.map { |event| "data: #{event.to_json}\n\n" }.join
+      stub_request(:post, %r{/v1/chat-messages\z})
+        .to_return(body:, headers: { 'Content-Type' => 'text/event-stream' })
+
+      protocol = RubyLLM::Protocols::Dify.new(RubyLLM::Providers::Dify.new(RubyLLM.config))
+      messages = [RubyLLM::Message.new(role: :user, content: 'Hi')]
+      protocol.complete(messages, tools: {}, temperature: nil) { |_chunk| nil }
+    end
+
+    it 'returns the answer when Dify sends message_end' do
+      expect(stream(message, { event: 'message_end' }).content).to eq('Hello')
+    end
+
+    it 'raises when the connection closes before message_end' do
+      expect { stream(message) }.to raise_error(RubyLLM::ConnectionError, 'Provider stream ended before completion')
+    end
+  end
+
   describe '.build_chunk' do
     it 'preserves Dify conversation, reasoning, and metadata usage' do
       chunk = described_class.build_chunk(
