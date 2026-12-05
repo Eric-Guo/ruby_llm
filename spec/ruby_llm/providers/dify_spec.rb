@@ -39,6 +39,22 @@ RSpec.describe RubyLLM::Providers::Dify do
     allow(connection).to receive(:post).and_return(response)
   end
 
+  it 'can be configured as a local provider' do
+    expect(described_class).to be_local
+  end
+
+  describe '#parse_error' do
+    it 'reads the message from a Dify error response' do
+      error = instance_double(Faraday::Response, body: { 'message' => 'Conversation not found' })
+
+      expect(provider.parse_error(error)).to eq('Conversation not found')
+    end
+
+    it 'returns no message for a false JSON body' do
+      expect(provider.parse_error(instance_double(Faraday::Response, body: 'false'))).to be_nil
+    end
+  end
+
   describe '#complete' do
     it 'accepts tool_prefs forwarded by the chat layer' do
       result = provider.complete(
@@ -96,6 +112,13 @@ RSpec.describe RubyLLM::Providers::Dify do
   end
 
   describe '#render' do
+    it 'requests thinking and sends no file list for a text message' do
+      payload = provider.render(messages, tools: {}, temperature: nil, model:, thinking: RubyLLM::Thinking::Config.default)
+
+      expect(payload[:thinking]).to eq(type: 'enabled')
+      expect(payload[:files]).to be_nil
+    end
+
     it 'formats provider-managed files as Dify local files' do
       file = RubyLLM::UploadedFile.new(
         id: 'dify-file-123',
@@ -148,33 +171,45 @@ RSpec.describe RubyLLM::Providers::Dify do
   end
 
   describe '#preprocess_messages' do
-    it 'uploads attachable files into provider-managed references' do
-      attachment = RubyLLM::Attachment.new(StringIO.new('hello'), filename: 'notes.txt')
-      upload_response = instance_double(
-        Faraday::Response,
-        body: {
-          'id' => 'dify-file-123',
-          'name' => 'notes.txt',
-          'mime_type' => 'text/plain'
-        }
-      )
-      allow(connection).to receive(:post).and_return(upload_response)
-      message = RubyLLM::Message.new(
-        role: :user,
-        content: 'Summarize this',
-        attachments: [attachment]
-      )
+    {
+      'notes.txt' => 'document',
+      'slides.pdf' => 'document',
+      'report.docx' => 'document',
+      'image.png' => 'image',
+      'speech.wav' => 'audio',
+      'movie.mp4' => 'video'
+    }.each do |filename, type|
+      it "uploads #{filename} and renders it as a #{type}" do
+        attachment = RubyLLM::Attachment.new(StringIO.new('hello'), filename:)
+        upload_response = instance_double(
+          Faraday::Response,
+          body: {
+            'id' => 'dify-file-123',
+            'name' => filename,
+            'mime_type' => attachment.mime_type
+          }
+        )
+        allow(connection).to receive(:post).and_return(upload_response)
+        message = RubyLLM::Message.new(
+          role: :user,
+          content: 'Summarize this',
+          attachments: [attachment]
+        )
 
-      processed = provider.preprocess_messages([message], model: model).first
+        processed = provider.preprocess_messages([message], model: model).first
 
-      expect(processed).not_to be(message)
-      expect(processed.attachments.first).to be_provider_file
-      expect(processed.attachments.first.provider_file_id).to eq('dify-file-123')
-      expect(connection).to have_received(:post).with(
-        'v1/files/upload',
-        hash_including(:file, user: 'test-user'),
-        idempotent: false
-      )
+        expect(processed).not_to be(message)
+        expect(processed.attachments.first).to be_provider_file
+        expect(processed.attachments.first.provider_file_id).to eq('dify-file-123')
+        payload = provider.render([processed], tools: {}, temperature: nil, model:)
+        expect(payload[:files]).to contain_exactly(type:, transfer_method: 'local_file',
+                                                   upload_file_id: 'dify-file-123')
+        expect(connection).to have_received(:post).with(
+          'v1/files/upload',
+          hash_including(:file, user: 'test-user'),
+          idempotent: false
+        )
+      end
     end
   end
 end

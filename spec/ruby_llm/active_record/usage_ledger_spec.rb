@@ -207,6 +207,22 @@ RSpec.describe RubyLLM::ActiveRecord::Usage do
     expect(found.ruby_llm_usage_entries.map(&:owner)).to eq([nil, owner])
   end
 
+  it 'loads messages and owners once each when reading a chat’s usage entries' do
+    chat = Chat.create!(model: model_for(:openai))
+    pairs = [chat, owner].map do |account|
+      message = chat.messages.create!(role: 'assistant', content: 'Hello')
+      chat.ruby_llm_usages.create!(message:, owner: account, operation: 'chat', provider: 'openai',
+                                   model: model_for(:openai), status: 'succeeded')
+      [message, account]
+    end
+
+    found = Chat.find(chat.id)
+    queries = QueryHelpers.matching(/FROM "(?:messages|chats)"/i) do
+      expect(found.ruby_llm_usage_entries.map { |entry| [entry.message, entry.owner] }).to eq(pairs)
+    end
+    expect(queries.size).to eq(2)
+  end
+
   it 'raises what an owner that still exists raises while it loads' do
     record = described_class.create!(operation: 'chat', provider: 'openai', model: model_for(:openai),
                                      status: 'succeeded', owner:)
