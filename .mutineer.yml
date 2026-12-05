@@ -63,3 +63,13 @@ ignore:
   # Converse::Chat.render_messages: a merge needs a user message already
   # rendered, so the flag's starting value is never read with one.
   - 75bb3eb8fe4c
+  # Listener#listen: neither boolean matches a background subscription's
+  # :threads or :fibers mode when MCP checks whether to reuse it.
+  - 79c70d246b19
+  # Listener#run: callers join or stop a cancelled worker without reading
+  # its return value.
+  - 1eb7194066e0
+  # Listener#halt and #cancel: stopping an inline fiber or timing out on
+  # task shutdown leaves the worker cleared. MCP ignores the return value.
+  - 38c1be101e62
+  - c6d6e989c895
