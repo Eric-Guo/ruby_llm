@@ -11,6 +11,10 @@ module RubyLLM
           completion_url
         end
 
+        def stream_finished?(data, chunk)
+          data['event'] == 'message_end' || super
+        end
+
         def build_chunk(data)
           attributes = data['choices'].is_a?(Array) ? parse_choice_chunk(data) : parse_answer_chunk(data)
 
