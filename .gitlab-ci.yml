@@ -101,9 +101,9 @@ test_legacy:
     SKIP_COVERAGE: "true"
   script:
     - ci_run bundle exec appraisal generate
-    - ci_run bundle exec appraisal rails-7.1 bundle install --jobs 4
-    - ci_run bundle exec appraisal rails-7.1 ruby -e 'require "ruby_llm"; Zeitwerk::Loader.eager_load_all'
-    - ci_run bundle exec appraisal rails-7.1 rake test
+    - ci_run bundle exec appraisal rails-8.0 bundle install --jobs 4
+    - ci_run bundle exec appraisal rails-8.0 ruby -e 'require "ruby_llm"; Zeitwerk::Loader.eager_load_all'
+    - ci_run bundle exec appraisal rails-8.0 rake test
 
 gitleaks:
   stage: test

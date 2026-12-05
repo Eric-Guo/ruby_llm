@@ -48,7 +48,7 @@ To move across several releases, upgrade to each one in turn. Deploy it, run its
 
 ## Update the Gem
 
-Use Ruby 3.3.12 or later before you update the gem.
+Use Ruby 3.3.12 or later before you update the gem. If your application uses the Rails integration, upgrade to Rails 8.0 or later first.
 
 Require 2.2 in your `Gemfile`, so the update stops at this release:
 

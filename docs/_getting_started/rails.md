@@ -25,7 +25,7 @@ After reading this guide, you will know:
 * How to run individual AI operations in jobs.
 * How message persistence affects your validations.
 
-RubyLLM fits into the Rails application you already have. Chats and messages are your Active Record models, files use Active Storage, replies stream through Hotwire, and background work runs on your job backend. This guide puts the support desk from the earlier guides into a Rails app.
+The Rails integration supports Rails 8.0 and later. Chats and messages are your Active Record models, files use Active Storage, replies stream through Hotwire, and background work runs on your job backend. This guide puts the support desk from the earlier guides into a Rails app.
 
 ## Setting Up Your Rails Application
 
@@ -50,7 +50,7 @@ end
 
 See [Configuration]({% link _getting_started/configuration.md %}) for other providers and defaults.
 
-JSON 3 rejects an option that older Rails versions pass to it. Rails 7.2.4 and 8.1.3 removed that option. On earlier versions, and on Rails 8.0, keep JSON 2 in your Gemfile with `gem "json", "< 3"`.
+On Rails 8.0 or Rails 8.1 before 8.1.3, keep JSON 2 in your Gemfile with `gem "json", "< 3"`. Rails 8.1.3 removed an option that JSON 3 rejects.
 {: .note }
 
 ## The Same API on Your Records
