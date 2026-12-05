@@ -60,6 +60,16 @@ RSpec.describe RubyLLM::MCP::Listener do
     expect(client.attempts).to eq([tools])
   end
 
+  it 'identifies the listener thread and leaves exception reporting to the listener' do
+    worker = Queue.new
+    listener = described_class.new(client, name: 'files', timeout: 2) { worker << Thread.current }
+    listener.start(tools)
+
+    expect(worker.pop).to have_attributes(name: 'ruby_llm-mcp-listener', report_on_exception: false)
+  ensure
+    listener&.stop
+  end
+
   it 'keeps a subscription for the same changes and replaces it for others' do
     lists = tools.merge(promptsListChanged: true)
 
@@ -268,6 +278,19 @@ RSpec.describe RubyLLM::MCP::Listener do
     end
   end
 
+  context 'when the server accepts the requested task' do
+    let(:script) do
+      lambda do |_attempt, notify|
+        notify[acknowledgment('taskIds' => ['task-1'])]
+        sleep
+      end
+    end
+
+    it 'returns the acknowledged task IDs' do
+      expect(listener.start({ taskIds: ['task-1'] })).to eq('taskIds' => ['task-1'])
+    end
+  end
+
   context 'when a resource and a task share a name and the server watches only one' do
     let(:script) { ->(_attempt, notify) { notify[acknowledgment('resourceSubscriptions' => ['report'])] } }
 
@@ -323,10 +346,10 @@ RSpec.describe RubyLLM::MCP::Listener do
         expect(listener.heard.call).to eq(:heard)
       end
 
-      it 'lets the listener start again afterwards' do
+      it 'lets another thread start the listener afterwards' do
         listener.listen(tools)
 
-        expect(listener.start(tools)).to eq({})
+        expect(Thread.new { listener.start(tools) }.value).to eq({})
         expect(client.attempts.size).to eq(3)
       end
     end
@@ -334,6 +357,34 @@ RSpec.describe RubyLLM::MCP::Listener do
     it 'does nothing when there is nothing to listen for' do
       expect(listener.listen({})).to be_nil
       expect(client.attempts).to be_empty
+    end
+
+    context 'when an acknowledged subscription loses its connection' do
+      let(:script) do
+        lambda do |attempt, notify|
+          notify[acknowledgment(attempt == 1 ? { 'toolsListChanged' => true } : {})]
+          raise IOError, 'stream closed' if attempt == 1
+        end
+      end
+
+      it 'reconnects in the calling fiber' do
+        in_reactor { listener.listen(tools) }
+
+        expect(client.attempts.size).to eq(2)
+      end
+    end
+
+    context 'when a callback raises an ordinary error' do
+      let(:script) { ->(_attempt, notify) { notify[acknowledgment({})] } }
+      let(:callback) { ->(_notification) { raise 'invalid change' } }
+
+      it 'logs the error and finishes the subscription in the caller' do
+        allow(RubyLLM.logger).to receive(:error)
+
+        listener.listen(tools)
+
+        expect(RubyLLM.logger).to have_received(:error)
+      end
     end
 
     context 'when the server never acknowledges' do

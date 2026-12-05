@@ -181,12 +181,7 @@ module RubyLLM
     end
 
     def path? # :nodoc:
-      return false if provider_file?
-      return true if @source.is_a?(Pathname)
-      return false unless @source.is_a?(String)
-      return false if url?
-
-      true
+      !provider_file? && (@source.is_a?(Pathname) || (@source.is_a?(String) && !url?))
     end
 
     def io_like? # :nodoc:
