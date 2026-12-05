@@ -426,12 +426,11 @@ module RubyLLM
 
     def language_for(name)
       name ||= languages.first if languages.one?
-      return [nil, "Say which language the code is in: #{languages.join(', ')}"] if name.nil?
-
-      language = name.to_s.downcase.to_sym
+      language = name.to_s.downcase.to_sym unless name.nil?
       return [language, nil] if languages.include?(language)
 
-      [nil, "Unsupported language #{language}. Use one of: #{languages.join(', ')}"]
+      prompt = language ? "Unsupported language #{language}. Use one of" : 'Say which language the code is in'
+      [language, "#{prompt}: #{languages.join(', ')}"]
     end
 
     def runner_for(name, code, tool_call)

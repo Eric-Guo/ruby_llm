@@ -89,11 +89,13 @@ RSpec.describe RubyLLM::Protocols::Anthropic do
     expect(reported.map(&:model)).to include('claude-opus-4-5')
   end
 
-  it 'keeps advisor tokens in a batch result, which records one entry per request' do
-    protocol = RubyLLM::Providers::Anthropic.protocols.fetch(:anthropic).new(RubyLLM::Providers::Anthropic.new(RubyLLM.config))
+  it 'keeps advisor tokens in a batch result even after accounting for a chat request' do
+    protocol = RubyLLM::Providers::Anthropic.protocols.fetch(:anthropic).new(chat.provider, chat.model)
     body = JSON.parse(JSON.generate(id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-4-5', usage:,
                                     content: [{ type: 'text', text: 'hi' }], stop_reason: 'end_turn'))
     line = { 'custom_id' => '0', 'result' => { 'type' => 'succeeded', 'message' => body } }
+    stub_messages(body.to_json)
+    protocol.complete([RubyLLM::Message.new(role: :user, content: 'Hi')], tools: {}, temperature: nil)
 
     _index, message = protocol.send(:parse_batch_result, line)
 
