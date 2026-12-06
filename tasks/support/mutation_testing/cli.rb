@@ -9,9 +9,9 @@ module MutationTesting
         run [SOURCE...] [--spec SPEC]... [--all-specs] [-- MUTINEER_OPTIONS]
                   Mutate the given files or directories (default: the whole
                   library) in the foreground and print mutineer's report.
-        check     Mutate the lines changed since the upstream branch (or
-                  origin/main) and fail on survivors the full-run report does
-                  not already list. The overcommit pre-push hook runs this.
+        check     Mutate changes since the tracked branch, or since the
+                  imported main commit when dify_api picks up upstream work.
+                  The overcommit pre-push hook runs this.
         full      Run every out-of-date shard in the foreground.
         start     Run every out-of-date shard in the background (Linux).
         pause     Freeze the background run.
@@ -67,8 +67,7 @@ module MutationTesting
     def check
       return say('Mutineer needs MRI 3.4 or later; skipping the mutation check') unless MutationTesting.mutineer_version
 
-      base = MutationTesting.git(@root, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}') ||
-             %w[origin/main main].find { |ref| MutationTesting.git(@root, 'rev-parse', '--verify', '--quiet', ref) }
+      base = comparison_branch
       return say('No upstream branch or main to compare with; nothing to check') unless base
 
       merge_base = MutationTesting.git(@root, 'merge-base', base, 'HEAD')
@@ -81,6 +80,21 @@ module MutationTesting
       run_passes(sources, label: 'check', extra: ['--since', merge_base, *gate]) do |pass, pass_sources|
         selection.for(pass, pass_sources)
       end
+    end
+
+    def comparison_branch
+      tracked = MutationTesting.git(@root, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}')
+      if MutationTesting.git(@root, 'branch', '--show-current') == 'dify_api'
+        %w[main upstream/main origin/main].each do |ref|
+          imported = MutationTesting.git(@root, 'merge-base', ref, 'HEAD')
+          next unless imported
+
+          return tracked if tracked && MutationTesting.git(@root, 'merge-base', '--is-ancestor', imported, tracked)
+
+          return ref
+        end
+      end
+      tracked || %w[origin/main main].find { |ref| MutationTesting.git(@root, 'rev-parse', '--verify', '--quiet', ref) }
     end
 
     def gate

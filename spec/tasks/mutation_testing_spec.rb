@@ -80,6 +80,85 @@ RSpec.describe MutationTesting do
     end
   end
 
+  describe MutationTesting::CLI do
+    let(:cli) { described_class.new(root, out: StringIO.new) }
+    let(:fork_source) { 'lib/ruby_llm/fork.rb' }
+    let(:upstream_source) { 'lib/ruby_llm/upstream.rb' }
+
+    around { |example| GitEnvironment.without { example.run } }
+
+    before do
+      git('init', '--initial-branch=main')
+      git('config', 'user.name', 'Mutation spec')
+      git('config', 'user.email', 'mutation@example.test')
+      git('config', 'commit.gpgsign', 'false')
+      git('config', 'core.hooksPath', File::NULL)
+      git('commit', '--allow-empty', '-m', 'Initial commit')
+      git('remote', 'add', 'origin', '.')
+      git('switch', '-c', 'dify_api')
+      commit_source(fork_source, 'original')
+      git('update-ref', 'refs/remotes/origin/dify_api', 'HEAD')
+      git('branch', '--set-upstream-to=origin/dify_api')
+      allow(MutationTesting).to receive(:mutineer_version).and_return('1.11.0')
+      allow(cli).to receive(:run_passes)
+    end
+
+    def git(*args)
+      output, status = Open3.capture2e('git', *args, chdir: root)
+      raise output unless status.success?
+
+      output.strip
+    end
+
+    def commit_source(path, content)
+      write(path, content)
+      git('add', path)
+      git('commit', '-m', content)
+    end
+
+    def expect_check(sources, base)
+      cli.call(%w[check])
+      options = ['--since', base, '--threshold', '100']
+      expect(cli).to have_received(:run_passes).with(sources, label: 'check', extra: options)
+    end
+
+    it 'checks only the new fork changes on an ordinary push' do
+      new_source = 'lib/ruby_llm/added.rb'
+      commit_source(new_source, 'new fork change')
+
+      expect_check([new_source], git('rev-parse', 'origin/dify_api'))
+    end
+
+    it 'checks fork changes against the imported main commit after a rebase' do
+      git('switch', 'main')
+      commit_source(upstream_source, 'upstream change')
+      imported = git('rev-parse', 'HEAD')
+      git('rebase', 'main', 'dify_api')
+      git('switch', 'main')
+      commit_source(upstream_source, 'later upstream change')
+      git('switch', 'dify_api')
+
+      expect_check([fork_source], imported)
+    end
+
+    it 'uses the remote main for a new fork branch without a local main' do
+      git('update-ref', 'refs/remotes/origin/main', 'main')
+      git('branch', '-d', 'main')
+      git('branch', '--unset-upstream')
+
+      expect_check([fork_source], git('rev-parse', 'origin/main'))
+    end
+
+    it 'keeps the tracked branch as the comparison for other branches' do
+      git('switch', 'main')
+      commit_source(upstream_source, 'upstream change')
+      git('switch', '-c', 'topic', '--track', 'origin/dify_api')
+      git('rebase', 'main')
+
+      expect_check([fork_source, upstream_source], git('merge-base', 'origin/dify_api', 'HEAD'))
+    end
+  end
+
   describe MutationTesting::Fingerprint do
     let(:shard) { MutationTesting::Shard.new(name: 'a', pass: MutationTesting::PASSES[:plain], sources: ['lib/a.rb']) }
 
