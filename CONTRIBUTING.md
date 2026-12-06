@@ -1,14 +1,13 @@
 # Contributing to RubyLLM
 
+This fork maintains the Dify integration on `dify_api`. Target fork pull requests at `dify_api` and push fork changes to `origin/dify_api`. Rebase that branch onto RubyLLM's `main` to pick up upstream changes.
+
 Working with a coding agent? [AGENTS.md](AGENTS.md) has the commands, architecture rules, and style conventions, and the repo ships a `contributing` skill in `.claude/skills/` with step-by-step recipes. Both are worth a read for humans too.
 
 ## Did you find a bug?
 
-* **Ensure the bug was not already reported** by searching on GitHub under [Issues](https://github.com/crmne/ruby_llm/issues).
-
-* If you're unable to find an open issue addressing the problem, [open a new one](https://github.com/crmne/ruby_llm/issues/new). Include a **title and clear description**, relevant information, and a **code sample** demonstrating the issue.
-
-* **Verify it's a RubyLLM bug**, not your application code, before opening an issue.
+* Search for an existing fix in the fork's [pull requests](https://github.com/Eric-Guo/ruby_llm/pulls).
+* Include a small Ruby example that reproduces the bug and describe the result you expected.
 
 ## Did you write a patch that fixes a bug?
 
@@ -139,7 +138,9 @@ Each shard keeps its report in `tmp/mutineer/shards`, keyed by a digest of its s
 
 Mutants replay cassettes and never record them. `bin/mutineer` sets `CI=1`, which puts VCR in `record: :none`, and makes the cassette directories read-only while it runs. A mutant's failing example says nothing about its cassette, so it must not delete it, and a deleted cassette would send every later mutant to the real API. The permissions come back when the run ends, is stopped, or on the next `bin/mutineer` command after a crash. `bin/mutineer unlock` restores them by hand.
 
-The pre-push hook mutates the lines your push changes, compared with the upstream branch or `origin/main`. With a full-run report in `tmp/mutineer/report.json`, it fails only on survivors that report does not already list; without one, it fails on any survivor. It takes its specs from the coverage the full run recorded, so keep a recent full run around. Skip it for one push with `SKIP=MutationTesting git push`.
+Run `bin/mutineer check` to run the pre-push mutation check. On `dify_api`, an ordinary push checks changes since the published fork. When you rebase onto a newer `main`, the first push checks every line the fork changes relative to the imported `main` commit, including conflict resolutions. The hook looks for local `main` first, then `upstream/main` and `origin/main`. Once the tracked branch includes that commit, checks are incremental again. Other branches compare with their tracked branch, falling back to `origin/main` or local `main`.
+
+With a full-run report in `tmp/mutineer/report.json`, the hook checks for new survivors and a drop in score. Without a report, it requires a 100% score and can also fail if too many mutations time out. Skip mutation testing for one push with `SKIP=MutationTesting git push`.
 
 Kill a survivor with a spec that checks the behavior the line exists for, never by loosening an assertion. When a mutant is equivalent, behaving exactly like the original, remove the redundant code if you can. Otherwise add its id from the report to the `ignore:` list in `.mutineer.yml`, with a comment naming the method and why the mutant is equivalent:
 
@@ -208,8 +209,8 @@ to `/` while `main` continues at `/next/`.
 
 ## Publishing a release
 
-Pushing to `main` runs CI. Publishing a GitHub release starts the release
-workflow, which validates the tag and gem version, tests the released commit,
+For upstream RubyLLM releases, pushing to `main` runs CI. Publishing a GitHub
+release starts the workflow, which validates the tag and gem version, tests the released commit,
 and publishes the gem to RubyGems and GitHub Packages. A tag push alone does
 not publish the gem.
 
