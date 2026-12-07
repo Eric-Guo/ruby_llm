@@ -108,7 +108,6 @@ module MutationTesting
       'SKIP_COVERAGE' => '1',
       'SPEC_OPTS' => '--tag ~generator',
       'TEST_ENV_NUMBER' => "-mutineer-#{label}",
-      'RUBYOPT' => [ENV.fetch('RUBYOPT', nil), '-W0'].compact.join(' '),
       'RAILS_ENV' => ('test' if pass.rails?)
     }
   end

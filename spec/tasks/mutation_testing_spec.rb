@@ -78,6 +78,13 @@ RSpec.describe MutationTesting do
 
       expect(environment).to include('CI' => '1', 'TEST_ENV_NUMBER' => '-mutineer-full', 'RAILS_ENV' => 'test')
     end
+
+    it 'keeps Mutineer failure diagnostics visible with default Ruby warnings' do
+      environment = { 'RUBYOPT' => nil }.merge(described_class.environment(MutationTesting::PASSES[:plain], 'check'))
+      _, stderr, = Open3.capture3(environment, RbConfig.ruby, '-e', 'warn "Unmutated tests failed"')
+
+      expect(stderr).to include('Unmutated tests failed')
+    end
   end
 
   describe MutationTesting::CLI do
