@@ -71,7 +71,8 @@ lint:
 test:
   extends: .ruby
   variables:
-    CI_APT_PACKAGES: chromium nodejs
+    # MXC scans /etc/default/locale, whose symlink target Debian trixie's locales package creates.
+    CI_APT_PACKAGES: chromium nodejs locales
     BROWSER_PATH: /usr/bin/chromium
     FERRUM_CHROME_DOCKERIZE: "true"
     RUBYLLM_SANDBOX_BACKEND: landlock
